@@ -3,6 +3,7 @@ import env from './config/env.js';
 import connectDB from './config/db.js';
 import { disconnectDB } from './config/db.js';
 import logger from './utils/logger.js';
+import { syncQueue, syncWorker } from './jobs/index.js'; // Imports initialize BullMQ
 
 /**
  * ═══════════════════════════════════════════════════════════════
@@ -36,6 +37,15 @@ const startServer = async () => {
     // ─── Step 3: Graceful shutdown ────────────────────
     const gracefulShutdown = async (signal) => {
       logger.info(`\n${signal} received. Starting graceful shutdown...`);
+
+      // Close BullMQ worker & queue first so we stop processing new jobs
+      try {
+        await syncWorker.close();
+        await syncQueue.close();
+        logger.info('BullMQ worker and queue closed.');
+      } catch (err) {
+        logger.error('Error closing BullMQ:', err.message);
+      }
 
       // Stop accepting new connections
       server.close(async () => {
